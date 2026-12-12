@@ -116,6 +116,20 @@ final class TendiesVaultStore: ObservableObject {
         saveCatalog()
     }
 
+    /// 批量删除：删包文件夹 + 缩略图，最后只写一次 catalog。
+    func delete(_ items: [TendiesVaultItem]) {
+        let ids = Set(items.map(\.id))
+        for item in items {
+            let pkgDir = CamloPaths.packagesDir.appendingPathComponent(item.storageFolderName)
+            try? fm.removeItem(at: pkgDir)
+            if let thumb = item.thumbnailFilename {
+                try? fm.removeItem(at: CamloPaths.thumbnailsDir.appendingPathComponent(thumb))
+            }
+        }
+        self.items.removeAll { ids.contains($0.id) }
+        saveCatalog()
+    }
+
     func thumbnailImage(for item: TendiesVaultItem) -> UIImage? {
         guard let thumb = item.thumbnailFilename else { return nil }
         let url = CamloPaths.thumbnailsDir.appendingPathComponent(thumb)

@@ -18,6 +18,7 @@ struct VaultView: View {
     @State private var showFileImporter = false
     @State private var inspectingItem: TendiesVaultItem?
     @State private var showHighCountConfirm = false
+    @State private var showBatchDeleteConfirm = false
 
     @State private var alertTitle = ""
     @State private var alertMessage = ""
@@ -64,18 +65,30 @@ struct VaultView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     if !vault.items.isEmpty {
-                        Button {
-                            let allSelected = vault.items.allSatisfy(\.isSelected)
-                            for idx in vault.items.indices {
-                                vault.items[idx].isSelected = !allSelected
+                        HStack(spacing: 16) {
+                            Button {
+                                let allSelected = vault.items.allSatisfy(\.isSelected)
+                                for idx in vault.items.indices {
+                                    vault.items[idx].isSelected = !allSelected
+                                }
+                                vault.saveCatalog()
+                                CamloHaptics.selection()
+                            } label: {
+                                Text(vault.items.allSatisfy(\.isSelected)
+                                     ? Bi("取消全选", "Deselect All")
+                                     : Bi("全选", "Select All"))
+                                    .font(.subheadline.weight(.medium))
                             }
-                            vault.saveCatalog()
-                            CamloHaptics.selection()
-                        } label: {
-                            Text(vault.items.allSatisfy(\.isSelected)
-                                 ? Bi("取消全选", "Deselect All")
-                                 : Bi("全选", "Select All"))
-                                .font(.subheadline.weight(.medium))
+
+                            // 批量删除：只在有勾选时可点，点后二次确认
+                            Button {
+                                showBatchDeleteConfirm = true
+                            } label: {
+                                Label(Bi("批量删除", "Delete Selected"), systemImage: "trash")
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(.red)
+                            }
+                            .disabled(selectedItems.isEmpty)
                         }
                     }
                 }
@@ -119,6 +132,15 @@ struct VaultView: View {
                 }
             } message: {
                 Text(Bi("单次向 PosterBoard 注入超过 5 组动态壁纸可能会延长锁屏画廊首次打开加载时间，确定继续吗？", "Injecting more than 5 animated descriptors at once may slow down PosterBoard gallery loading. Proceed?"))
+            }
+            .alert(Bi("批量删除壁纸", "Delete Selected Wallpapers"), isPresented: $showBatchDeleteConfirm) {
+                Button(Bi("取消", "Cancel"), role: .cancel) {}
+                Button(Bi("删除 \(selectedItems.count) 款", "Delete \(selectedItems.count)"), role: .destructive) {
+                    vault.delete(selectedItems)
+                    CamloHaptics.impact(.medium)
+                }
+            } message: {
+                Text(Bi("将永久删除已选的 \(selectedItems.count) 款壁纸（含包文件与缩略图），无法恢复。确定删除吗？", "This permanently deletes the \(selectedItems.count) selected wallpaper(s), including package files and thumbnails. This cannot be undone."))
             }
             .alert(alertTitle, isPresented: $showAlert) {
                 if showOpenPB {
